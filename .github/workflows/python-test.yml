@@ -1,0 +1,35 @@
+
+name: Python Experiment
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-python:
+    name: Run concurrency experiment
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run concurrency demonstration
+        run: |
+          python concurrency_demo.py | tee output.txt
+
+      - name: Verify expected results
+        run: |
+          grep -F "Expected: 1100; actual: 1200" output.txt
+          grep -F "Expected: 1100; actual: 1100" output.txt
+
+          echo "Both concurrency tests passed."
