@@ -1,0 +1,67 @@
+
+name: TLA+ Model Verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-models:
+    name: Verify TLA+ models
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Display Java version
+        run: java --version
+
+      - name: Download TLA+ tools
+        run: |
+          curl -fL --retry 3 \
+            -o tla2tools.jar \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+
+      - name: Verify unsafe model
+        run: |
+          set +e
+          java -jar tla2tools.jar \
+            -config UnsafeBank.cfg UnsafeBank.tla \
+            > unsafe.log 2>&1
+          status=$?
+          set -e
+
+          cat unsafe.log
+
+          if ! grep -Fq "Invariant FinalBalanceCorrect is violated" unsafe.log; then
+            echo "ERROR: Expected invariant violation was not found."
+            exit 1
+          fi
+
+          echo "SUCCESS: TLC detected the expected invariant violation."
+
+      - name: Verify safe model
+        run: |
+          set -o pipefail
+
+          java -jar tla2tools.jar \
+            -config SafeBank.cfg SafeBank.tla \
+            2>&1 | tee safe.log
+
+          if ! grep -Fq "Model checking completed. No error has been found." safe.log; then
+            echo "ERROR: Safe model verification did not complete successfully."
+            exit 1
+          fi
+
+          echo "SUCCESS: Safe model passed verification."
